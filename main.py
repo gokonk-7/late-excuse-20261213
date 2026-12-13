@@ -38,23 +38,48 @@ SCORES = [
     {"excuse": 1.0, "funny": 0.6, "specific": 0.5, "surprising": 0.4, "short": 0.9},
 ]
 
+def score(index: int) -> float:
+    """Weighted rubric total for one candidate, 0..10.
+
+    Totals: reflection 10.00 (winner), Roomba 9.20, waved-back 8.15,
+    keys-in-washer 8.35, traffic/alarm 6.45, cat 6.60. The winner is
+    the only candidate that maxes every criterion: it is unmistakably
+    an excuse, the punchline is the last five words, the detail is
+    concrete and impossible, nobody would dare say it to a boss, and
+    at 107 characters it needs no explanation at all.
+    """
+    return sum(WEIGHTS[k] * v for k, v in SCORES[index].items())
+
+
 def pick() -> str:
+    """Best-scoring candidate; ties break by list order.
+
+    Every candidate is held to the competition gate before it can
+    win, so an edit that pushes a line past 200 characters, or adds
+    a second line, fails loudly here instead of shipping invalid.
+    """
     if len(CANDIDATES) != len(SCORES):
         raise SystemExit("candidate/score table mismatch")
     best, best_score = None, -1.0
     for i, line in enumerate(CANDIDATES):
         if not (1 <= len(line) <= 200) or "\n" in line or not line.strip():
             raise SystemExit("candidate %d fails the gate" % i)
-        s = sum(WEIGHTS[k] * v for k, v in SCORES[i].items())
+        s = score(i)
         if s > best_score:
             best, best_score = line, s
     return best
 
 def main() -> int:
     line = pick()
-    if not (1 <= len(line) <= 200) or not line.strip() or "\n" in line:
-        raise SystemExit("entry fails the gate")
-    line.encode("utf-8")
+    # Gate check, mirroring the competition gate exactly: UTF-8 text
+    # of 1 to 200 characters, not only white space, one single line.
+    if not (1 <= len(line) <= 200):
+        raise SystemExit("entry fails length gate: %d chars" % len(line))
+    if not line.strip():
+        raise SystemExit("entry is whitespace-only")
+    if "\n" in line or "\r" in line:
+        raise SystemExit("entry is not one line")
+    line.encode("utf-8")  # raises if the line is not valid UTF-8 text
     out_dir = os.environ.get("OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "entry.txt"), "w",
